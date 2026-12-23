@@ -65,6 +65,6 @@ struct EncouragerComplication: Widget {
         }
         .configurationDisplayName("Bonitor")
         .description("Bonitor, the body monitor and encourager. Heart-rate and encouragement notifier")
-        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryCorner])
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular])
     }
 }
