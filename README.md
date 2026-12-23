@@ -41,3 +41,5 @@ push builds artefact **Bonitor-ipa**.
 Locally with Xcode: `brew install xcodegen && xcodegen generate`,
 open `WristEncourager.xcodeproj`, select your team, run on iPhone;
 the Watch app installs from the Watch app / Xcode devices window.
+
+<!-- build -->
