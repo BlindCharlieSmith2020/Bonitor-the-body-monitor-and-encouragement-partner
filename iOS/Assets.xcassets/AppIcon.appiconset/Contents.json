@@ -1,0 +1,26 @@
+{
+  "images": [
+    {
+      "idiom": "iphone",
+      "size": "1024x1024",
+      "scale": "1x",
+      "filename": "icon-1024.png"
+    },
+    {
+      "idiom": "watch",
+      "size": "1024x1024",
+      "scale": "1x",
+      "filename": "icon-1024.png"
+    },
+    {
+      "idiom": "ios-marketing",
+      "size": "1024x1024",
+      "scale": "1x",
+      "filename": "icon-1024.png"
+    }
+  ],
+  "info": {
+    "version": 1,
+    "author": "xcode"
+  }
+}
