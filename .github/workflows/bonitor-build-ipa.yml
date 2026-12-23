@@ -1,0 +1,90 @@
+name: Build unsigned IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host tests (schedule planner, quiet minutes, old settings)
+        run: |
+          set -euo pipefail
+          swiftc Shared/NotifierSettings.swift Shared/SchedulePlanner.swift Tests/main.swift -o /tmp/planner-tests
+          /tmp/planner-tests
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen --version
+      - name: Generate project
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          test -d WristEncourager.xcodeproj
+      - name: Build iPhone app with embedded Watch app (unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild -project WristEncourager.xcodeproj -scheme WristEncourager \
+            -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath build-dd build 2>&1 | tee xcodebuild.log
+          grep -q "BUILD SUCCEEDED" xcodebuild.log
+      - name: Package and verify IPA (fail loud)
+        run: |
+          set -euo pipefail
+          APP=build-dd/Build/Products/Release-iphoneos/WristEncourager.app
+          echo "Checking iPhone app: $APP"
+          test -d "$APP"
+          test -x "$APP/WristEncourager"
+          test "$(stat -f%z "$APP/WristEncourager")" -gt 50000
+          /usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Info.plist" | grep -qx WristEncourager
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist" | grep -qx nz.charlie.wristencourager
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist" | grep -qx 0.2.0
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist" | grep -qx 2
+          /usr/libexec/PlistBuddy -c "Print :NSHealthShareUsageDescription" "$APP/Info.plist" | grep -q "Nothing is uploaded"
+          strings "$APP/WristEncourager" | grep -q "Your encouragement messages"
+          strings "$APP/WristEncourager" | grep -q "Guided setup"
+          strings "$APP/WristEncourager" | grep -q "Haptic patterns"
+          WATCH=$(find "$APP" -path "*Watch*.app" -maxdepth 3 | head -1)
+          echo "Embedded watch app: $WATCH"
+          test -n "$WATCH"
+          test -x "$WATCH/WristEncouragerWatch"
+          test "$(stat -f%z "$WATCH/WristEncouragerWatch")" -gt 50000
+          /usr/libexec/PlistBuddy -c "Print :WKCompanionAppBundleIdentifier" "$WATCH/Info.plist" | grep -qx nz.charlie.wristencourager
+          strings "$WATCH/WristEncouragerWatch" | grep -q "Test encouragement"
+          strings "$WATCH/WristEncouragerWatch" | grep -q "cannot run on the Watch"
+          strings "$WATCH/WristEncouragerWatch" | grep -q "Test heart haptic"
+          COMPLICATION=$(find "$WATCH" -name "*.appex" -maxdepth 3 | head -1)
+          echo "Embedded complication: $COMPLICATION"
+          test -n "$COMPLICATION"
+          test -x "$COMPLICATION/EncouragerComplication"
+          strings "$COMPLICATION/EncouragerComplication" | grep -q "Next encouragement"
+          grep -q "group.nz.charlie.wristencourager" Watch/WristEncouragerWatch.entitlements
+          grep -q "group.nz.charlie.wristencourager" Complication/EncouragerComplication.entitlements
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry Bonitor-0.2.0-unsigned.ipa Payload
+          test -s Bonitor-0.2.0-unsigned.ipa
+          unzip -l Bonitor-0.2.0-unsigned.ipa | grep -q "Payload/WristEncourager.app/WristEncourager"
+          unzip -l Bonitor-0.2.0-unsigned.ipa | grep -q "WristEncouragerWatch.app/WristEncouragerWatch"
+          unzip -l Bonitor-0.2.0-unsigned.ipa | grep -q "EncouragerComplication.appex/EncouragerComplication"
+          shasum -a 256 Bonitor-0.2.0-unsigned.ipa > Bonitor-0.2.0-unsigned.ipa.sha256
+          ls -lh Bonitor-0.2.0-unsigned.ipa
+          cat Bonitor-0.2.0-unsigned.ipa.sha256
+      - name: Upload IPA artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bonitor-ipa
+          path: |
+            Bonitor-0.2.0-unsigned.ipa
+            Bonitor-0.2.0-unsigned.ipa.sha256
+          if-no-files-found: error
+      - name: Upload build log
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
+          if-no-files-found: warn
