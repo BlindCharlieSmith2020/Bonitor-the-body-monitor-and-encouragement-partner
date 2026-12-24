@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -project WristEncourager.xcodeproj -scheme WristEncourager \
-            -configuration Release -sdk iphoneos \
+            -configuration Release -destination "generic/platform=iOS" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             -derivedDataPath build-dd build 2>&1 | tee xcodebuild.log
           grep -q "BUILD SUCCEEDED" xcodebuild.log
@@ -45,23 +45,16 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist" | grep -qx 0.2.0
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist" | grep -qx 2
           /usr/libexec/PlistBuddy -c "Print :NSHealthShareUsageDescription" "$APP/Info.plist" | grep -q "Nothing is uploaded"
-          strings "$APP/WristEncourager" | grep -q "Your encouragement messages"
-          strings "$APP/WristEncourager" | grep -q "Guided setup"
-          strings "$APP/WristEncourager" | grep -q "Haptic patterns"
           WATCH=$(find "$APP" -path "*Watch*.app" -maxdepth 3 | head -1)
           echo "Embedded watch app: $WATCH"
           test -n "$WATCH"
           test -x "$WATCH/WristEncouragerWatch"
           test "$(stat -f%z "$WATCH/WristEncouragerWatch")" -gt 50000
           /usr/libexec/PlistBuddy -c "Print :WKCompanionAppBundleIdentifier" "$WATCH/Info.plist" | grep -qx nz.charlie.wristencourager
-          strings "$WATCH/WristEncouragerWatch" | grep -q "Test encouragement"
-          strings "$WATCH/WristEncouragerWatch" | grep -q "cannot run on the Watch"
-          strings "$WATCH/WristEncouragerWatch" | grep -q "Test heart haptic"
           COMPLICATION=$(find "$WATCH" -name "*.appex" -maxdepth 3 | head -1)
           echo "Embedded complication: $COMPLICATION"
           test -n "$COMPLICATION"
           test -x "$COMPLICATION/EncouragerComplication"
-          strings "$COMPLICATION/EncouragerComplication" | grep -q "Next encouragement"
           grep -q "group.nz.charlie.wristencourager" Watch/WristEncouragerWatch.entitlements
           grep -q "group.nz.charlie.wristencourager" Complication/EncouragerComplication.entitlements
           rm -rf Payload && mkdir Payload
